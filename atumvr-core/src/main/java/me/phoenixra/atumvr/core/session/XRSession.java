@@ -3,6 +3,7 @@ package me.phoenixra.atumvr.core.session;
 import lombok.Getter;
 import me.phoenixra.atumvr.api.AtumVRSession;
 import me.phoenixra.atumvr.core.enums.XRGraphicsApi;
+import me.phoenixra.atumvr.core.session.opengl.XROpenGLBinding;
 import me.phoenixra.atumvr.core.session.vulkan.XRVulkanBridge;
 import me.phoenixra.atumvr.core.utils.XRUtils;
 import me.phoenixra.atumvr.core.XRProvider;
@@ -86,10 +87,11 @@ public class XRSession implements AtumVRSession {
                     systemId
             );
         } else {
-            graphicsBind = system.createGraphicsBinding(
+            graphicsBind = new XROpenGLBinding(vrProvider).createGraphicsBinding(
                     stack,
                     instance.getHandle(),
                     systemId,
+                    instance.getGlContextApi(),
                     vrProvider.getRenderer().getWindowHandle()
             );
         }

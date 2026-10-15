@@ -4,14 +4,13 @@ import lombok.Getter;
 import me.phoenixra.atumvr.api.exceptions.AtumVRException;
 import me.phoenixra.atumvr.core.XRProvider;
 import me.phoenixra.atumvr.core.enums.XRGraphicsApi;
+import me.phoenixra.atumvr.core.session.opengl.XROpenGLBinding;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GLX;
 import org.lwjgl.openxr.*;
 import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.Platform;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -20,8 +19,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-
-import static org.lwjgl.system.MemoryUtil.NULL;
 
 /**
  * XR session instance (low-level OpenXR stuff)
@@ -51,6 +48,9 @@ public class XRInstance {
 
     @Getter
     private XRGraphicsApi graphicsApi;
+
+    @Getter
+    private XROpenGLBinding.ContextApi glContextApi;
 
     private XrDebugUtilsMessengerEXT debugMessenger;
 
@@ -142,12 +142,15 @@ public class XRInstance {
         availableExtensions = Set.copyOf(available);
 
 
+        glContextApi = XROpenGLBinding.detectContextApi();
         graphicsApi = resolveGraphicsApi();
+        vrProvider.getLogger().logInfo(
+                "Graphics API: " + graphicsApi + ", OpenGL context: " + glContextApi
+        );
 
         // 2) Define desired extensions in priority order
-        List<String> desiredExtensions = new ArrayList<>(List.of(
-                graphicsApi.getExtensionName(),
-
+        List<String> desiredExtensions = new ArrayList<>(requiredExtensions(graphicsApi));
+        desiredExtensions.addAll(List.of(
                 EXTDebugUtils.XR_EXT_DEBUG_UTILS_EXTENSION_NAME,
                 FBDisplayRefreshRate.XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME,
                 KHRVisibilityMask.XR_KHR_VISIBILITY_MASK_EXTENSION_NAME //@TODO test mask for performance improvements
@@ -184,18 +187,19 @@ public class XRInstance {
     private XRGraphicsApi resolveGraphicsApi() {
         XRGraphicsApi forced = vrProvider.getGraphicsApiPreference();
         if (forced != null) {
-            if (!availableExtensions.contains(forced.getExtensionName())) {
+            List<String> missing = missingExtensions(forced);
+            if (!missing.isEmpty()) {
                 throw new AtumVRException(
-                        "Forced graphics API " + forced + " requires " + forced.getExtensionName()
+                        "Forced graphics API " + forced + " requires " + missing
                                 + " which the runtime does not support"
                 );
             }
             vrProvider.getLogger().logInfo("Graphics API forced to " + forced);
             return forced;
         }
-        boolean openglSupported = availableExtensions.contains(XRGraphicsApi.OPENGL.getExtensionName());
-        boolean vulkanSupported = availableExtensions.contains(XRGraphicsApi.VULKAN.getExtensionName());
-        if (openglSupported) {
+        List<String> openglMissing = missingExtensions(XRGraphicsApi.OPENGL);
+        boolean vulkanSupported = missingExtensions(XRGraphicsApi.VULKAN).isEmpty();
+        if (openglMissing.isEmpty()) {
             String arcRenderer = detectIntelArcRenderer();
             if (arcRenderer != null) {
                 if (vulkanSupported) {
@@ -210,32 +214,35 @@ public class XRInstance {
                                 + XRGraphicsApi.VULKAN.getExtensionName() + ", staying on OpenGL"
                 );
             }
-            // on Linux XR_KHR_opengl_enable binds only GLX, GLFW and SDL on Wayland run EGL
-            if (isNonGlxContext()) {
-                if (vulkanSupported) {
-                    vrProvider.getLogger().logInfo(
-                            "OpenGL context is not GLX (Wayland/EGL), using the Vulkan bridge"
-                    );
-                    return XRGraphicsApi.VULKAN;
-                }
-                vrProvider.getLogger().logWarn(
-                        "OpenGL context is not GLX (Wayland/EGL) and the runtime lacks "
-                                + XRGraphicsApi.VULKAN.getExtensionName() + ", OpenGL session will likely fail"
-                );
-            }
             return XRGraphicsApi.OPENGL;
         }
         if (vulkanSupported) {
             vrProvider.getLogger().logInfo(
-                    "Runtime lacks " + XRGraphicsApi.OPENGL.getExtensionName()
-                            + ", using the Vulkan presentation bridge"
+                    "Runtime lacks " + openglMissing + " for the " + glContextApi
+                            + " OpenGL context, using the Vulkan presentation bridge"
             );
             return XRGraphicsApi.VULKAN;
         }
         throw new AtumVRException(
-                "Runtime supports neither " + XRGraphicsApi.OPENGL.getExtensionName()
-                        + " nor " + XRGraphicsApi.VULKAN.getExtensionName()
+                "Runtime supports neither OpenGL " + requiredExtensions(XRGraphicsApi.OPENGL)
+                        + " nor Vulkan " + requiredExtensions(XRGraphicsApi.VULKAN)
         );
+    }
+
+
+    private List<String> requiredExtensions(XRGraphicsApi api) {
+        String bindingExtension = api == XRGraphicsApi.OPENGL && glContextApi != null
+                ? glContextApi.getExtensionName()
+                : null;
+        return bindingExtension == null
+                ? List.of(api.getExtensionName())
+                : List.of(api.getExtensionName(), bindingExtension);
+    }
+
+    private List<String> missingExtensions(XRGraphicsApi api) {
+        return requiredExtensions(api).stream()
+                .filter(name -> !availableExtensions.contains(name))
+                .toList();
     }
 
     /**
@@ -256,22 +263,6 @@ public class XRInstance {
         }
         String lower = renderer.toLowerCase(Locale.ROOT);
         return lower.contains("intel") && lower.contains("arc") ? renderer : null;
-    }
-
-    private boolean isNonGlxContext() {
-        if (Platform.get() != Platform.LINUX) {
-            return false;
-        }
-        try {
-            GL.getCapabilities();
-        } catch (IllegalStateException noContext) {
-            return false;
-        }
-        try {
-            return GLX.glXGetCurrentContext() == NULL;
-        } catch (Throwable noGlx) {
-            return true;
-        }
     }
 
     public boolean isExtensionEnabled(@NotNull String extensionName){
