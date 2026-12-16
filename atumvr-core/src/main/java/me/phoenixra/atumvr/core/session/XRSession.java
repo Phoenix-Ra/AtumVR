@@ -2,7 +2,9 @@ package me.phoenixra.atumvr.core.session;
 
 import lombok.Getter;
 import me.phoenixra.atumvr.api.AtumVRSession;
+import me.phoenixra.atumvr.api.exceptions.AtumVRException;
 import me.phoenixra.atumvr.core.enums.XRGraphicsApi;
+import me.phoenixra.atumvr.core.session.opengl.XRGLFrameGuard;
 import me.phoenixra.atumvr.core.session.opengl.XROpenGLBinding;
 import me.phoenixra.atumvr.core.session.vulkan.XRVulkanBridge;
 import me.phoenixra.atumvr.core.utils.XRUtils;
@@ -45,6 +47,9 @@ public class XRSession implements AtumVRSession {
     @Getter
     protected XRVulkanBridge vulkanBridge;
 
+    @Getter
+    protected XRGLFrameGuard glFrameGuard;
+
     public XRSession(@NotNull XRProvider vrProvider){
         this.vrProvider = vrProvider;
         instance = new XRInstance(vrProvider);
@@ -78,6 +83,8 @@ public class XRSession implements AtumVRSession {
 
         long systemId = system.getSystemId();
 
+        glFrameGuard = new XRGLFrameGuard(vrProvider, instance);
+
         Struct<?> graphicsBind;
         if (instance.getGraphicsApi() == XRGraphicsApi.VULKAN) {
             vulkanBridge = new XRVulkanBridge(vrProvider);
@@ -102,10 +109,17 @@ public class XRSession implements AtumVRSession {
                 .createFlags(0);
 
         PointerBuffer sessionBuf = stack.callocPointer(1);
-        vrProvider.checkXRError(
-                XR10.xrCreateSession(instance.getHandle(), sessionInfo, sessionBuf),
-                "xrCreateSession", "Failed to create session"
-        );
+        int result = XR10.xrCreateSession(instance.getHandle(), sessionInfo, sessionBuf);
+        if (result == XR10.XR_ERROR_GRAPHICS_DEVICE_INVALID
+                && instance.getGraphicsApi() == XRGraphicsApi.OPENGL) {
+            String renderer = XROpenGLBinding.currentRenderer();
+            throw new AtumVRException(
+                    "Failed to create session: ERROR_GRAPHICS_DEVICE_INVALID, the OpenXR runtime rejected the GPU"
+                            + " of the OpenGL context (" + (renderer != null ? renderer : "unknown") + ")."
+                            + " On a PC with several GPUs, make it use VR-compatible GPU for the app"
+            );
+        }
+        vrProvider.checkXRError(result, "xrCreateSession", "Failed to create session");
         handle = new XrSession(sessionBuf.get(0), instance.getHandle());
 
     }

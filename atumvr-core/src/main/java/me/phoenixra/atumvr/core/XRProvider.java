@@ -13,6 +13,7 @@ import me.phoenixra.atumvr.core.enums.XRGraphicsApi;
 import me.phoenixra.atumvr.core.enums.XRSessionState;
 import me.phoenixra.atumvr.core.rendering.XRRenderer;
 import me.phoenixra.atumvr.core.session.XRSession;
+import me.phoenixra.atumvr.core.session.opengl.XRGLFrameGuard;
 import me.phoenixra.atumvr.core.input.XRInputHandler;
 import me.phoenixra.atumvr.core.input.profile.tracker.hand.EXTHandTrackingProvider;
 import me.phoenixra.atumvr.core.input.profile.tracker.FBBodyTrackingProvider;
@@ -261,10 +262,12 @@ public abstract class XRProvider implements AtumVRProvider {
         if(!state.isInitialized() || !state.isReady()){
             return;
         }
+        XRGLFrameGuard frameGuard = session.getGlFrameGuard();
         try (MemoryStack stack = MemoryStack.stackPush()) {
             XrFrameState frameState = XrFrameState.calloc(stack)
                     .type(XR10.XR_TYPE_FRAME_STATE);
 
+            frameGuard.beforeCall("xrWaitFrame");
             checkXRError(
                     XR10.xrWaitFrame(
                             session.getHandle(),
@@ -274,6 +277,7 @@ public abstract class XRProvider implements AtumVRProvider {
                     ),
                     "xrWaitFrame", "idleFrame"
             );
+            frameGuard.beforeCall("xrBeginFrame");
             checkXRError(
                     XR10.xrBeginFrame(
                             session.getHandle(),
@@ -282,6 +286,7 @@ public abstract class XRProvider implements AtumVRProvider {
                     ),
                     "xrBeginFrame", "idleFrame"
             );
+            frameGuard.beforeCall("xrEndFrame");
             checkXRError(
                     XR10.xrEndFrame(
                             session.getHandle(),

@@ -10,6 +10,8 @@ import org.lwjgl.glfw.GLFWNativeGLX;
 import org.lwjgl.glfw.GLFWNativeWGL;
 import org.lwjgl.glfw.GLFWNativeWin32;
 import org.lwjgl.glfw.GLFWNativeX11;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GLX;
 import org.lwjgl.opengl.GLX12;
 import org.lwjgl.opengl.WGL;
@@ -56,6 +58,16 @@ public class XROpenGLBinding {
             return egl != null && egl.currentContext() != NULL ? ContextApi.EGL : ContextApi.GLX;
         }
         return null;
+    }
+
+
+    public static @Nullable String currentRenderer() {
+        try {
+            GL.getCapabilities();
+        } catch (IllegalStateException noContext) {
+            return null;
+        }
+        return GL11.glGetString(GL11.GL_RENDERER);
     }
 
     public Struct<?> createGraphicsBinding(MemoryStack stack,
