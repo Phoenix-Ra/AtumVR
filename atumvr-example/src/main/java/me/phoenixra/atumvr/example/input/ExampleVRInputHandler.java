@@ -4,10 +4,14 @@ import lombok.Getter;
 import me.phoenixra.atumvr.api.input.body.AtumVRBodyView;
 import me.phoenixra.atumvr.api.input.device.AtumVRDeviceController;
 import me.phoenixra.atumvr.core.input.body.XRCommonBodyView;
+import me.phoenixra.atumvr.core.input.body.skeleton.FBBodyTrackingProvider;
+import me.phoenixra.atumvr.core.input.body.skeleton.XRBodySkeletonProvider;
 import me.phoenixra.atumvr.core.input.device.XRDeviceController;
 import me.phoenixra.atumvr.core.input.profile.XRProfileManager;
 import me.phoenixra.atumvr.core.input.profile.tracker.hand.EXTHandTrackingProvider;
 import me.phoenixra.atumvr.core.input.profile.tracker.hand.XRHandsProvider;
+import me.phoenixra.atumvr.core.input.profile.tracker.MndxXDevTrackerProvider;
+import me.phoenixra.atumvr.core.input.profile.tracker.XRTrackerProvider;
 import me.phoenixra.atumvr.core.input.profile.tracker.ViveTrackerProvider;
 import me.phoenixra.atumvr.core.input.haptics.XRBodyHapticsProvider;
 import me.phoenixra.atumvr.core.input.haptics.bhaptics.BHapticsProvider;
@@ -58,12 +62,17 @@ public class ExampleVRInputHandler extends XRInputHandler {
 
     @Override
     protected @NotNull List<? extends AtumVRBodyView> generateBodyViews(@NotNull MemoryStack stack) {
+        return List.of(new XRCommonBodyView(getVrProvider()));
+    }
+
+    @Override
+    protected @NotNull List<? extends XRTrackerProvider> generateTrackerProviders(@NotNull MemoryStack stack) {
         trackerProvider = new ViveTrackerProvider(getVrProvider());
         trackerProvider.setEmulated(true);
 
         return List.of(
-                new XRCommonBodyView(getVrProvider()),
-                trackerProvider
+                trackerProvider,
+                new MndxXDevTrackerProvider(getVrProvider())
         );
     }
 
@@ -71,6 +80,11 @@ public class ExampleVRInputHandler extends XRInputHandler {
     protected @NotNull List<? extends XRHandsProvider> generateHandsProviders(@NotNull MemoryStack stack) {
         handTrackingProvider = new EXTHandTrackingProvider(getVrProvider());
         return List.of(handTrackingProvider);
+    }
+
+    @Override
+    protected @NotNull List<? extends XRBodySkeletonProvider> generateBodySkeletonProviders(@NotNull MemoryStack stack) {
+        return List.of(new FBBodyTrackingProvider(getVrProvider()));
     }
 
     @Override

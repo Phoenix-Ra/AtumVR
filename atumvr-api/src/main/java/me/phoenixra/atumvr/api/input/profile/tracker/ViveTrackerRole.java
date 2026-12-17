@@ -26,14 +26,14 @@ public enum ViveTrackerRole {
     RIGHT_KNEE("right_knee", AtumVRBodyJoint.RIGHT_KNEE),
 
     // Body Arms
-    LEFT_WRIST("left_wrist", AtumVRBodyJoint.LEFT_WRIST),
-    RIGHT_WRIST("right_wrist", AtumVRBodyJoint.RIGHT_WRIST),
-
     LEFT_ELBOW("left_elbow", AtumVRBodyJoint.LEFT_ELBOW),
     RIGHT_ELBOW("right_elbow", AtumVRBodyJoint.RIGHT_ELBOW),
 
-    LEFT_SHOULDER("left_shoulder", AtumVRBodyJoint.LEFT_SHOULDER),
-    RIGHT_SHOULDER("right_shoulder", AtumVRBodyJoint.RIGHT_SHOULDER),
+    LEFT_WRIST("left_wrist", null),
+    RIGHT_WRIST("right_wrist", null),
+
+    LEFT_SHOULDER("left_shoulder", null),
+    RIGHT_SHOULDER("right_shoulder", null),
 
     // Non-body trackers
     HANDHELD_OBJECT("handheld_object", null),
@@ -61,16 +61,14 @@ public enum ViveTrackerRole {
 
 
     /**
-     * The default full-body tracking set: waist, chest, feet, knees and elbows.
+     * The default full-body tracking set: waist, chest, elbows, knees, ankles and feet.
      */
     public static final List<ViveTrackerRole> DEFAULT_FULL_BODY = List.of(
             WAIST, CHEST,
             LEFT_FOOT, RIGHT_FOOT,
             LEFT_ANKLE, RIGHT_ANKLE,
             LEFT_KNEE, RIGHT_KNEE,
-            LEFT_WRIST, RIGHT_WRIST,
-            LEFT_ELBOW, RIGHT_ELBOW,
-            LEFT_SHOULDER, RIGHT_SHOULDER
+            LEFT_ELBOW, RIGHT_ELBOW
     );
 
 

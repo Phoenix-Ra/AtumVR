@@ -34,7 +34,7 @@ import java.util.function.BiConsumer;
 
 /**
  * Hand skeleton provider based on XR_EXT_hand_tracking.
- * Also delivers wrist/palm body joints as an {@link AtumVRBodyView}
+ * Also delivers hand body joints as an {@link AtumVRBodyView}
  */
 public class EXTHandTrackingProvider implements XRHandsProvider, AtumVRBodyView {
 
@@ -225,9 +225,7 @@ public class EXTHandTrackingProvider implements XRHandsProvider, AtumVRBodyView 
     @Override
     public @Nullable AtumVRPose getJointPose(@NotNull AtumVRBodyJoint joint) {
         return switch (joint) {
-            case LEFT_WRIST -> left.hand.getJointPose(AtumVRHandJoint.WRIST);
             case LEFT_HAND -> left.hand.getJointPose(AtumVRHandJoint.PALM);
-            case RIGHT_WRIST -> right.hand.getJointPose(AtumVRHandJoint.WRIST);
             case RIGHT_HAND -> right.hand.getJointPose(AtumVRHandJoint.PALM);
             default -> null;
         };
@@ -235,9 +233,7 @@ public class EXTHandTrackingProvider implements XRHandsProvider, AtumVRBodyView 
 
     @Override
     public void collectJoints(@NotNull BiConsumer<AtumVRBodyJoint, AtumVRPose> sink) {
-        collectBodyJoint(AtumVRBodyJoint.LEFT_WRIST, sink);
         collectBodyJoint(AtumVRBodyJoint.LEFT_HAND, sink);
-        collectBodyJoint(AtumVRBodyJoint.RIGHT_WRIST, sink);
         collectBodyJoint(AtumVRBodyJoint.RIGHT_HAND, sink);
     }
 

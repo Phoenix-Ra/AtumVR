@@ -1,21 +1,26 @@
 package me.phoenixra.atumvr.api.input.body;
 
+/**
+ * Standardized body tracking points
+ * <p>
+ *     Head and hands are always delivered from the headset and controllers,
+ *     the remaining points are mapped to physical body trackers by the client
+ * </p>
+ */
 public enum AtumVRBodyJoint {
 
     // Head
     HEAD,
-    NECK,
 
     // Body
     CHEST,
     WAIST,
 
-    LEFT_SHOULDER, RIGHT_SHOULDER,
+    // Arms
     LEFT_ELBOW, RIGHT_ELBOW,
-    LEFT_WRIST, RIGHT_WRIST,
     LEFT_HAND, RIGHT_HAND,
 
-    LEFT_HIP, RIGHT_HIP,
+    // Legs
     LEFT_KNEE, RIGHT_KNEE,
     LEFT_ANKLE, RIGHT_ANKLE,
     LEFT_FOOT, RIGHT_FOOT;

@@ -26,9 +26,9 @@ public enum EmulatedBodyPreset {
                 return dest;
             }
             switch (joint) {
-                case LEFT_WRIST, LEFT_ELBOW, LEFT_HAND ->
+                case LEFT_ELBOW, LEFT_HAND ->
                         dest.y += 0.03f * (float) Math.sin(seconds * BOB_SPEED + 0.5f);
-                case RIGHT_WRIST, RIGHT_ELBOW, RIGHT_HAND ->
+                case RIGHT_ELBOW, RIGHT_HAND ->
                         dest.y += 0.03f * (float) Math.sin(seconds * BOB_SPEED - 0.5f);
                 default -> { }
             }
@@ -55,19 +55,12 @@ public enum EmulatedBodyPreset {
         }
         return switch (joint) {
             case HEAD           -> dest.set(0.00f,  0.00f, 0.00f);
-            case NECK           -> dest.set(0.00f, -0.15f, 0.05f);
             case CHEST          -> dest.set(0.00f, -0.40f, 0.00f);
             case WAIST          -> dest.set(0.00f, -0.70f, 0.00f);
-            case LEFT_SHOULDER  -> dest.set(-0.20f, -0.25f, 0.00f);
-            case RIGHT_SHOULDER -> dest.set( 0.20f, -0.25f, 0.00f);
             case LEFT_ELBOW     -> dest.set(-0.45f, -0.25f, 0.00f);
             case RIGHT_ELBOW    -> dest.set( 0.45f, -0.25f, 0.00f);
-            case LEFT_WRIST     -> dest.set(-0.70f, -0.25f, 0.00f);
-            case RIGHT_WRIST    -> dest.set( 0.70f, -0.25f, 0.00f);
             case LEFT_HAND      -> dest.set(-0.80f, -0.25f, 0.00f);
             case RIGHT_HAND     -> dest.set( 0.80f, -0.25f, 0.00f);
-            case LEFT_HIP       -> dest.set(-0.12f, -0.75f, 0.00f);
-            case RIGHT_HIP      -> dest.set( 0.12f, -0.75f, 0.00f);
             case LEFT_KNEE      -> dest.set(-0.12f, -1.05f, 0.00f);
             case RIGHT_KNEE     -> dest.set( 0.12f, -1.05f, 0.00f);
             case LEFT_ANKLE     -> dest.set(-0.12f, -1.45f, 0.00f);

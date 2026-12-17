@@ -12,11 +12,14 @@ import me.phoenixra.atumvr.core.input.action.XRAction;
 import me.phoenixra.atumvr.core.input.action.XRActionSet;
 import me.phoenixra.atumvr.core.input.action.types.HapticPulseAction;
 import me.phoenixra.atumvr.api.input.body.AtumVRBodyView;
+import me.phoenixra.atumvr.api.input.body.skeleton.AtumVRBodySkeletonView;
 import me.phoenixra.atumvr.api.input.body.hand.AtumVRHandsView;
 import me.phoenixra.atumvr.api.input.haptics.AtumVRBodyHaptics;
 import me.phoenixra.atumvr.api.input.treadmill.AtumVRTreadmillView;
 import me.phoenixra.atumvr.core.input.body.XRBody;
+import me.phoenixra.atumvr.core.input.body.skeleton.XRBodySkeletonProvider;
 import me.phoenixra.atumvr.core.input.device.XRDevice;
+import me.phoenixra.atumvr.core.input.device.XRTracker;
 import me.phoenixra.atumvr.core.input.haptics.XRBodyHapticsProvider;
 import me.phoenixra.atumvr.core.input.profile.XRInteractionProfile;
 import me.phoenixra.atumvr.core.input.profile.tracker.XRTrackerProvider;
@@ -56,10 +59,13 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
     private final List<XRTrackerProvider> trackerProviders = new ArrayList<>();
     private final List<XRTrackerProvider> trackerProvidersView =
             Collections.unmodifiableList(trackerProviders);
-
+    private final Map<XRTrackerProvider, List<XRTracker>> registeredTrackerDevices = new HashMap<>();
+    private final Map<XRTrackerProvider, Long> trackerDeviceVersions = new HashMap<>();
     private @Nullable XRHandsProvider handsProvider;
     private @Nullable XRTreadmillProvider treadmillProvider;
     private @Nullable XRBodyHapticsProvider bodyHapticsProvider;
+
+    private @Nullable XRBodySkeletonProvider bodySkeletonProvider;
 
     private final XRBody vrBody;
 
@@ -67,13 +73,14 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
     private boolean handTrackingEnabled = true;
     private boolean treadmillEnabled = true;
     private boolean bodyHapticsEnabled = true;
+    private boolean bodySkeletonEnabled = true;
 
     private boolean initialized;
 
     private final List<XRActionSet> appActionSets = new ArrayList<>();
     // action sets synced this frame, rebuilt on init and on feature toggles
     private final List<XRActionSet> activeActionSets = new ArrayList<>();
-    // generated body views in priority order, incl. tracker providers
+    // generated body views in priority order
     private final List<AtumVRBodyView> bodyViewSources = new ArrayList<>();
 
     // detection of these is deferred until the feature is first enabled
@@ -110,6 +117,27 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
 
 
     protected @NotNull List<? extends AtumVRBodyView> generateBodyViews(@NotNull MemoryStack stack){
+        return List.of();
+    }
+
+    /**
+     * Generate body tracker providers
+     *
+     * @param stack the memory stack to use
+     * @return the list containing body tracker providers
+     */
+    protected @NotNull List<? extends XRTrackerProvider> generateTrackerProviders(@NotNull MemoryStack stack){
+        return List.of();
+    }
+
+    /**
+     * Generate body skeleton provider candidates in priority order,
+     * the first supported one becomes the body skeleton source
+     *
+     * @param stack the memory stack to use
+     * @return the list containing body skeleton provider candidates
+     */
+    protected @NotNull List<? extends XRBodySkeletonProvider> generateBodySkeletonProviders(@NotNull MemoryStack stack){
         return List.of();
     }
 
@@ -168,24 +196,26 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
             //action sets of disabled providers are still created and attached,
             //attaching is once per session and runtime enabling needs them
             trackerProviders.clear();
+            registeredTrackerDevices.clear();
+            trackerDeviceVersions.clear();
             bodyViewSources.clear();
             handsProvider = null;
             treadmillProvider = null;
             bodyHapticsProvider = null;
+            bodySkeletonProvider = null;
             vrBody.clearSources();
 
             for(AtumVRBodyView bodyView : generateBodyViews(stack)){
-                if(bodyView instanceof XRTrackerProvider provider){
-                    if(!provider.isSupported()){
-                        logUnsupportedProvider(provider);
-                        continue;
-                    }
-                    trackerProviders.add(provider);
-                    loadedActionSets.addAll(provider.getActionSets());
-                }
                 bodyViewSources.add(bodyView);
             }
-
+            for(XRTrackerProvider provider : generateTrackerProviders(stack)){
+                if(!provider.isSupported()){
+                    logUnsupportedProvider(provider);
+                    continue;
+                }
+                trackerProviders.add(provider);
+                loadedActionSets.addAll(provider.getActionSets());
+            }
             //LOAD HANDS PROVIDER (single slot, first supported candidate wins)
             for(XRHandsProvider provider : generateHandsProviders(stack)){
                 if(!provider.isSupported()){
@@ -197,6 +227,19 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
                     continue;
                 }
                 handsProvider = provider;
+            }
+
+            //LOAD BODY SKELETON PROVIDER (single slot, first supported candidate wins)
+            for(XRBodySkeletonProvider provider : generateBodySkeletonProviders(stack)){
+                if(!provider.isSupported()){
+                    logUnsupportedProvider(provider);
+                    continue;
+                }
+                if(bodySkeletonProvider != null){
+                    logProviderSlotTaken(provider, bodySkeletonProvider);
+                    continue;
+                }
+                bodySkeletonProvider = provider;
             }
 
             //LOAD TREADMILL / BODY HAPTICS CANDIDATES
@@ -244,6 +287,9 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
             }
             if(handTrackingEnabled && handsProvider != null){
                 handsProvider.onAttached();
+            }
+            if(bodySkeletonEnabled && bodySkeletonProvider != null){
+                bodySkeletonProvider.onAttached();
             }
             //treadmill/haptics providers only get resolved while enabled
             if(treadmillProvider != null){
@@ -304,9 +350,19 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
 
     private void registerTrackerDevices() {
         for(XRTrackerProvider provider : trackerProviders){
-            for(XRDevice entry : provider.getDevices()){
-                devices.put(entry.getId(), entry);
-            }
+            syncTrackerDevices(provider);
+            trackerDeviceVersions.put(provider, provider.getTrackersVersion());
+        }
+    }
+
+    private void syncTrackerDevices(XRTrackerProvider provider) {
+        for(XRTracker entry : registeredTrackerDevices.getOrDefault(provider, List.of())){
+            devices.remove(entry.getId(), entry);
+        }
+        List<XRTracker> current = new ArrayList<>(provider.getTrackers());
+        registeredTrackerDevices.put(provider, current);
+        for(XRTracker entry : current){
+            devices.put(entry.getId(), entry);
         }
     }
 
@@ -322,10 +378,10 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
 
     private void rebuildBodySources() {
         vrBody.clearSources();
-        if(bodyTrackingEnabled){
-            bodyViewSources.forEach(vrBody::addSource);
+        for (AtumVRBodyView source : bodyViewSources) {
+            vrBody.addSource(source);
         }
-        // e.g. hand skeletons also deliver wrist/palm body joints
+        // e.g. hand skeletons also deliver hand body joints
         if(handTrackingEnabled && handsProvider instanceof AtumVRBodyView bodyView){
             vrBody.addSource(bodyView);
         }
@@ -384,10 +440,17 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
         if (bodyTrackingEnabled) {
             for (XRTrackerProvider entry : trackerProviders) {
                 entry.update();
+                if (entry.getTrackersVersion() != trackerDeviceVersions.getOrDefault(entry, -1L)) {
+                    trackerDeviceVersions.put(entry, entry.getTrackersVersion());
+                    syncTrackerDevices(entry);
+                }
             }
         }
         if (handTrackingEnabled && handsProvider != null) {
             handsProvider.update();
+        }
+        if (bodySkeletonEnabled && bodySkeletonProvider != null) {
+            bodySkeletonProvider.update();
         }
         if (treadmillEnabled && treadmillProvider != null) {
             treadmillProvider.update();
@@ -523,15 +586,39 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
             registerTrackerDevices();
         } else {
             for (XRTrackerProvider provider : trackerProviders) {
-                for (XRDevice entry : provider.getDevices()) {
+                for (XRTracker entry : registeredTrackerDevices.getOrDefault(provider, List.of())) {
                     devices.remove(entry.getId(), entry);
                 }
+                registeredTrackerDevices.remove(provider);
+                trackerDeviceVersions.remove(provider);
                 destroySafely(provider, provider::destroy);
             }
         }
         rebuildActiveActionSets();
         rebuildBodySources();
         logFeatureToggled("Body tracking", enabled);
+    }
+
+    @Override
+    public boolean isBodySkeletonEnabled() {
+        return bodySkeletonEnabled;
+    }
+
+    @Override
+    public void setBodySkeletonEnabled(boolean enabled) {
+        if (bodySkeletonEnabled == enabled) {
+            return;
+        }
+        bodySkeletonEnabled = enabled;
+        if (!initialized || bodySkeletonProvider == null) {
+            return;
+        }
+        if (enabled) {
+            bodySkeletonProvider.onAttached();
+        } else {
+            destroySafely(bodySkeletonProvider, bodySkeletonProvider::destroy);
+        }
+        logFeatureToggled("Body skeleton", enabled);
     }
 
     @Override
@@ -621,6 +708,40 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
     }
 
     @Override
+    public @NotNull AtumVRBodySkeletonView getVRBodySkeleton() {
+        return bodySkeletonEnabled && bodySkeletonProvider != null
+                ? bodySkeletonProvider : AtumVRBodySkeletonView.EMPTY;
+    }
+
+    @Override
+    public boolean hasBodyTrackers() {
+        if (!bodyTrackingEnabled) {
+            return false;
+        }
+        for (XRTrackerProvider provider : trackerProviders) {
+            if (provider.hasActiveTrackers()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean hasBodySkeleton() {
+        return bodySkeletonEnabled && bodySkeletonProvider != null && bodySkeletonProvider.isActive();
+    }
+
+    @Override
+    public boolean isBodyTrackersSupported() {
+        return !trackerProviders.isEmpty();
+    }
+
+    @Override
+    public boolean isBodySkeletonSupported() {
+        return bodySkeletonProvider != null;
+    }
+
+    @Override
     public @NotNull AtumVRHandsView getVRHands() {
         return handTrackingEnabled && handsProvider != null
                 ? handsProvider : AtumVRHandsView.EMPTY;
@@ -647,6 +768,18 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
         return trackerProvidersView;
     }
 
+    @Override
+    public @NotNull Collection<XRTracker> getTrackers() {
+        if (!bodyTrackingEnabled) {
+            return List.of();
+        }
+        List<XRTracker> trackers = new ArrayList<>();
+        for (XRTrackerProvider provider : trackerProviders) {
+            trackers.addAll(provider.getTrackers());
+        }
+        return Collections.unmodifiableList(trackers);
+    }
+
     /**
      * Get an active tracker provider by its type
      *
@@ -670,6 +803,15 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
      */
     public @Nullable XRHandsProvider getHandsProvider() {
         return handsProvider;
+    }
+
+    /**
+     * Get the active body skeleton provider
+     *
+     * @return the provider, or null if none is supported
+     */
+    public @Nullable XRBodySkeletonProvider getBodySkeletonProvider() {
+        return bodySkeletonProvider;
     }
 
     /**
@@ -910,7 +1052,14 @@ public abstract class XRInputHandler implements AtumVRInputHandler {
             destroySafely(bodyHapticsProvider, bodyHapticsProvider::destroy);
             bodyHapticsProvider = null;
         }
+
+        if (bodySkeletonProvider != null) {
+            destroySafely(bodySkeletonProvider, bodySkeletonProvider::destroy);
+            bodySkeletonProvider = null;
+        }
         trackerProviders.clear();
+        registeredTrackerDevices.clear();
+        trackerDeviceVersions.clear();
         bodyViewSources.clear();
         treadmillCandidates = List.of();
         bodyHapticsCandidates = List.of();

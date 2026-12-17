@@ -3,10 +3,12 @@ package me.phoenixra.atumvr.api.input;
 import me.phoenixra.atumvr.api.AtumVRProvider;
 import me.phoenixra.atumvr.api.input.action.AtumVRActionSet;
 import me.phoenixra.atumvr.api.input.body.AtumVRBodyView;
+import me.phoenixra.atumvr.api.input.body.skeleton.AtumVRBodySkeletonView;
 import me.phoenixra.atumvr.api.input.body.hand.AtumVRHandsView;
 import me.phoenixra.atumvr.api.input.haptics.AtumVRBodyHaptics;
 import me.phoenixra.atumvr.api.input.treadmill.AtumVRTreadmillView;
 import me.phoenixra.atumvr.api.input.device.AtumVRDevice;
+import me.phoenixra.atumvr.api.input.tracker.AtumVRTracker;
 import me.phoenixra.atumvr.api.input.profile.VRInteractionProfileType;
 import org.jetbrains.annotations.NotNull;
 
@@ -76,8 +78,9 @@ public interface AtumVRInputHandler {
     Collection<? extends AtumVRDevice> getDevices();
 
     /**
-     * Toggle body tracking at runtime (tracker providers and the VR body aggregate).
+     * Toggle body tracking at runtime (body tracker providers).
      * <p>
+     *     Head and hand joints stay exposed while disabled.
      *     Disabling releases the providers' resources and skips their per-frame
      *     updates, so the feature costs nothing until enabled again
      * </p>
@@ -87,6 +90,19 @@ public interface AtumVRInputHandler {
     void setBodyTrackingEnabled(boolean enabled);
 
     boolean isBodyTrackingEnabled();
+
+    /**
+     * Toggle body skeleton tracking at runtime (the estimated body skeleton source).
+     * <p>
+     *     Disabling releases the provider's resources and skips its per-frame
+     *     updates, so the feature costs nothing until enabled again
+     * </p>
+     *
+     * @param enabled the new state
+     */
+    void setBodySkeletonEnabled(boolean enabled);
+
+    boolean isBodySkeletonEnabled();
 
     /**
      * Toggle hand tracking at runtime.
@@ -132,6 +148,43 @@ public interface AtumVRInputHandler {
      * @return the VR Body view
      */
     @NotNull AtumVRBodyView getVRBody();
+
+    /**
+     * Get VR Body Skeleton view (estimated full body skeleton)
+     *
+     * @return the VR Body Skeleton view
+     */
+    @NotNull AtumVRBodySkeletonView getVRBodySkeleton();
+
+    /**
+     * If body trackers are currently active
+     * (for example a physical tracker set on the user's body)
+     */
+    boolean hasBodyTrackers();
+
+    /**
+     * Get all body trackers of the active providers
+     * <p>
+     *     Empty while body tracking is disabled
+     * </p>
+     */
+    @NotNull Collection<? extends AtumVRTracker> getTrackers();
+    /**
+     * If the body skeleton is currently delivering joint data
+     * (for example camera-based full body tracking)
+     */
+    boolean hasBodySkeleton();
+
+    /**
+     * If the active runtime supports a body tracker source
+     * (headset and controllers aside)
+     */
+    boolean isBodyTrackersSupported();
+
+    /**
+     * If the active runtime supports body skeleton estimation
+     */
+    boolean isBodySkeletonSupported();
 
     /**
      * Get VR Hands view (hand tracking)

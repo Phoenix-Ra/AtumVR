@@ -1,7 +1,7 @@
-package me.phoenixra.atumvr.core.input.profile.tracker;
+package me.phoenixra.atumvr.core.input.body.skeleton;
 
 import lombok.Getter;
-import me.phoenixra.atumvr.api.input.body.AtumVRBodyJoint;
+import me.phoenixra.atumvr.api.input.body.skeleton.AtumVRBodySkeletonJoint;
 import me.phoenixra.atumvr.api.misc.pose.AtumVRPose;
 import me.phoenixra.atumvr.api.misc.pose.AtumVRPoseMutable;
 import me.phoenixra.atumvr.core.XRProvider;
@@ -16,6 +16,8 @@ import org.lwjgl.openxr.XR10;
 import org.lwjgl.openxr.XrBodyJointLocationFB;
 import org.lwjgl.openxr.XrBodyJointLocationsFB;
 import org.lwjgl.openxr.XrBodyJointsLocateInfoFB;
+import org.lwjgl.openxr.XrBodySkeletonFB;
+import org.lwjgl.openxr.XrBodySkeletonJointFB;
 import org.lwjgl.openxr.XrBodyTrackerCreateInfoFB;
 import org.lwjgl.openxr.XrBodyTrackerFB;
 import org.lwjgl.openxr.XrPosef;
@@ -26,13 +28,15 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 import java.util.Collections;
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
-
-public class FBBodyTrackingProvider implements XRTrackerProvider {
+/**
+ * Body skeleton provider via FB body tracking extensions
+ * (the body is estimated by a camera, e.g. IOBT)
+ */
+public class FBBodyTrackingProvider implements XRBodySkeletonProvider {
 
     public static final String EXTENSION_NAME = FBBodyTracking.XR_FB_BODY_TRACKING_EXTENSION_NAME;
     public static final String EXTENSION_FULL_BODY_META = "XR_META_body_tracking_full_body";
@@ -40,15 +44,7 @@ public class FBBodyTrackingProvider implements XRTrackerProvider {
 
     // XR_META_body_tracking_full_body values, absent from LWJGL 3.3.6 bindings
     private static final int XR_BODY_JOINT_SET_FULL_BODY_META = 1000274000;
-    private static final int FULL_BODY_JOINT_COUNT_META = 84;
-    private static final int JOINT_LEFT_UPPER_LEG_META = 70;
-    private static final int JOINT_LEFT_LOWER_LEG_META = 71;
-    private static final int JOINT_LEFT_FOOT_ANKLE_META = 73;
-    private static final int JOINT_LEFT_FOOT_BALL_META = 76;
-    private static final int JOINT_RIGHT_UPPER_LEG_META = 77;
-    private static final int JOINT_RIGHT_LOWER_LEG_META = 78;
-    private static final int JOINT_RIGHT_FOOT_ANKLE_META = 80;
-    private static final int JOINT_RIGHT_FOOT_BALL_META = 83;
+    private static final int FULL_BODY_JOINT_COUNT_META = AtumVRBodySkeletonJoint.COUNT;
 
     // XR_META_body_tracking_fidelity values, absent from LWJGL 3.3.6 bindings
     private static final int XR_BODY_TRACKING_FIDELITY_HIGH_META = 2;
@@ -56,34 +52,6 @@ public class FBBodyTrackingProvider implements XRTrackerProvider {
     private static final long POSE_VALID_FLAGS =
             XR10.XR_SPACE_LOCATION_ORIENTATION_VALID_BIT
                     | XR10.XR_SPACE_LOCATION_POSITION_VALID_BIT;
-
-    private static final AtumVRBodyJoint[] JOINT_MAP =
-            new AtumVRBodyJoint[FULL_BODY_JOINT_COUNT_META];
-
-    static {
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_HIPS_FB] = AtumVRBodyJoint.WAIST;
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_CHEST_FB] = AtumVRBodyJoint.CHEST;
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_NECK_FB] = AtumVRBodyJoint.NECK;
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_HEAD_FB] = AtumVRBodyJoint.HEAD;
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_LEFT_SHOULDER_FB] = AtumVRBodyJoint.LEFT_SHOULDER;
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_RIGHT_SHOULDER_FB] = AtumVRBodyJoint.RIGHT_SHOULDER;
-        // ARM_LOWER joints sit at the elbows, HAND_PALM at the palms
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_LEFT_ARM_LOWER_FB] = AtumVRBodyJoint.LEFT_ELBOW;
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_RIGHT_ARM_LOWER_FB] = AtumVRBodyJoint.RIGHT_ELBOW;
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_LEFT_HAND_WRIST_FB] = AtumVRBodyJoint.LEFT_WRIST;
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_RIGHT_HAND_WRIST_FB] = AtumVRBodyJoint.RIGHT_WRIST;
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_LEFT_HAND_PALM_FB] = AtumVRBodyJoint.LEFT_HAND;
-        JOINT_MAP[FBBodyTracking.XR_BODY_JOINT_RIGHT_HAND_PALM_FB] = AtumVRBodyJoint.RIGHT_HAND;
-        // UPPER_LEG joints sit at the hips, LOWER_LEG at the knees
-        JOINT_MAP[JOINT_LEFT_UPPER_LEG_META] = AtumVRBodyJoint.LEFT_HIP;
-        JOINT_MAP[JOINT_LEFT_LOWER_LEG_META] = AtumVRBodyJoint.LEFT_KNEE;
-        JOINT_MAP[JOINT_LEFT_FOOT_ANKLE_META] = AtumVRBodyJoint.LEFT_ANKLE;
-        JOINT_MAP[JOINT_LEFT_FOOT_BALL_META] = AtumVRBodyJoint.LEFT_FOOT;
-        JOINT_MAP[JOINT_RIGHT_UPPER_LEG_META] = AtumVRBodyJoint.RIGHT_HIP;
-        JOINT_MAP[JOINT_RIGHT_LOWER_LEG_META] = AtumVRBodyJoint.RIGHT_KNEE;
-        JOINT_MAP[JOINT_RIGHT_FOOT_ANKLE_META] = AtumVRBodyJoint.RIGHT_ANKLE;
-        JOINT_MAP[JOINT_RIGHT_FOOT_BALL_META] = AtumVRBodyJoint.RIGHT_FOOT;
-    }
 
     @Getter
     private final XRProvider vrProvider;
@@ -97,10 +65,22 @@ public class FBBodyTrackingProvider implements XRTrackerProvider {
     @Getter
     private boolean fullBody;
 
-    private final EnumMap<AtumVRBodyJoint, AtumVRPoseMutable> poses =
-            new EnumMap<>(AtumVRBodyJoint.class);
-    private final EnumSet<AtumVRBodyJoint> tracked = EnumSet.noneOf(AtumVRBodyJoint.class);
-    private final Set<AtumVRBodyJoint> trackedView = Collections.unmodifiableSet(tracked);
+    private final AtumVRPoseMutable[] poses =
+            new AtumVRPoseMutable[AtumVRBodySkeletonJoint.COUNT];
+    private final EnumSet<AtumVRBodySkeletonJoint> tracked =
+            EnumSet.noneOf(AtumVRBodySkeletonJoint.class);
+    private final Set<AtumVRBodySkeletonJoint> trackedView =
+            Collections.unmodifiableSet(tracked);
+
+    private final AtumVRPoseMutable[] tposes =
+            new AtumVRPoseMutable[AtumVRBodySkeletonJoint.COUNT];
+    private final EnumSet<AtumVRBodySkeletonJoint> tposeTracked =
+            EnumSet.noneOf(AtumVRBodySkeletonJoint.class);
+
+    private int tposeVersion;
+    private int lastSkeletonChangedCount = -1;
+
+    private boolean active;
 
     private XrBodyTrackerFB tracker;
     private int jointCount;
@@ -121,10 +101,9 @@ public class FBBodyTrackingProvider implements XRTrackerProvider {
         this.fullBody = hardwareSupported
                 && instance.isExtensionEnabled(EXTENSION_FULL_BODY_META);
 
-        for (AtumVRBodyJoint joint : JOINT_MAP) {
-            if (joint != null) {
-                poses.put(joint, new AtumVRPoseMutable());
-            }
+        for (int i = 0; i < poses.length; i++) {
+            poses[i] = new AtumVRPoseMutable();
+            tposes[i] = new AtumVRPoseMutable();
         }
     }
 
@@ -153,6 +132,7 @@ public class FBBodyTrackingProvider implements XRTrackerProvider {
     @Override
     public void onAttached() {
         releaseNative();
+        resetTpose();
 
         jointCount = fullBody
                 ? FULL_BODY_JOINT_COUNT_META
@@ -236,6 +216,58 @@ public class FBBodyTrackingProvider implements XRTrackerProvider {
         }
     }
 
+    /**
+     * Retrieves the body skeleton in T-pose.
+     * The joint poses are in the skeleton's model space
+     * (the root at the origin, on the floor),
+     * they provide the body size and proportions
+     */
+    private void fetchTpose() {
+        if (tracker == null) {
+            return;
+        }
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            var skeletonJoints = XrBodySkeletonJointFB.calloc(jointCount, stack);
+            var skeleton = XrBodySkeletonFB.calloc(stack)
+                    .type$Default()
+                    .joints(skeletonJoints);
+            MemoryUtil.memPutInt(skeleton.address() + XrBodySkeletonFB.JOINTCOUNT, jointCount);
+            int result = FBBodyTracking.xrGetBodySkeletonFB(tracker, skeleton);
+            if (result < 0) {
+                vrProvider.checkXRError(false, result, "xrGetBodySkeletonFB");
+                return;
+            }
+            int count = skeleton.jointCount();
+            if (count <= 0 || count > jointCount) {
+                vrProvider.checkXRError(false, XR10.XR_ERROR_VALIDATION_FAILURE,
+                        "xrGetBodySkeletonFB returned " + count + " joints");
+                return;
+            }
+            tposeTracked.clear();
+            for (int i = 0; i < count; i++) {
+                XrBodySkeletonJointFB entry = skeletonJoints.get(i);
+                int index = entry.joint();
+                if (index < 0 || index >= jointCount) {
+                    continue;
+                }
+                XrPosef pose = entry.pose();
+                tposes[index].update(
+                        XRUtils.normalizeXrPose(pose, cachedMatrix),
+                        XRUtils.normalizeXrQuaternion(pose.orientation(), cachedOrientation),
+                        XRUtils.normalizeXrVector(pose.position$(), cachedPosition)
+                );
+                tposeTracked.add(AtumVRBodySkeletonJoint.fromIndex(index));
+            }
+            tposeVersion++;
+        }
+    }
+
+    private void resetTpose() {
+        tposeTracked.clear();
+        tposeVersion = 0;
+        lastSkeletonChangedCount = -1;
+    }
+
 
     @Override
     public void update() {
@@ -243,6 +275,7 @@ public class FBBodyTrackingProvider implements XRTrackerProvider {
             return;
         }
         tracked.clear();
+        active = false;
 
         locateInfo.time(vrProvider.getXrDisplayTime());
         int result = FBBodyTracking.xrLocateBodyJointsFB(tracker, locateInfo, locations);
@@ -253,18 +286,20 @@ public class FBBodyTrackingProvider implements XRTrackerProvider {
         if (!locations.isActive()) {
             return;
         }
+        active = true;
+        if (locations.skeletonChangedCount() != lastSkeletonChangedCount) {
+            lastSkeletonChangedCount = locations.skeletonChangedCount();
+            fetchTpose();
+        }
 
         for (int i = 0; i < jointCount; i++) {
-            AtumVRBodyJoint joint = JOINT_MAP[i];
-            if (joint == null) {
-                continue;
-            }
+            AtumVRBodySkeletonJoint joint = AtumVRBodySkeletonJoint.fromIndex(i);
             XrBodyJointLocationFB location = jointLocations.get(i);
             if ((location.locationFlags() & POSE_VALID_FLAGS) != POSE_VALID_FLAGS) {
                 continue;
             }
             XrPosef xrPose = location.pose();
-            poses.get(joint).update(
+            poses[joint.ordinal()].update(
                     XRUtils.normalizeXrPose(xrPose, cachedMatrix),
                     XRUtils.normalizeXrQuaternion(xrPose.orientation(), cachedOrientation),
                     XRUtils.normalizeXrVector(xrPose.position$(), cachedPosition)
@@ -275,19 +310,34 @@ public class FBBodyTrackingProvider implements XRTrackerProvider {
 
 
     @Override
-    public @Nullable AtumVRPose getJointPose(@NotNull AtumVRBodyJoint joint) {
-        return tracked.contains(joint) ? poses.get(joint) : null;
+    public boolean isActive() {
+        return active;
     }
 
     @Override
-    public void collectJoints(@NotNull BiConsumer<AtumVRBodyJoint, AtumVRPose> sink) {
-        for (AtumVRBodyJoint joint : tracked) {
-            sink.accept(joint, poses.get(joint));
+    public @Nullable AtumVRPose getJointPose(@NotNull AtumVRBodySkeletonJoint joint) {
+        return tracked.contains(joint) ? poses[joint.ordinal()] : null;
+    }
+
+    @Override
+    public @Nullable AtumVRPose getTposeJointPose(@NotNull AtumVRBodySkeletonJoint joint) {
+        return tposeTracked.contains(joint) ? tposes[joint.ordinal()] : null;
+    }
+
+    @Override
+    public int getTposeVersion() {
+        return tposeVersion;
+    }
+
+    @Override
+    public void collectJoints(@NotNull BiConsumer<AtumVRBodySkeletonJoint, AtumVRPose> sink) {
+        for (AtumVRBodySkeletonJoint joint : tracked) {
+            sink.accept(joint, poses[joint.ordinal()]);
         }
     }
 
     @Override
-    public @NotNull Set<AtumVRBodyJoint> getTrackedJoints() {
+    public @NotNull Set<AtumVRBodySkeletonJoint> getTrackedJoints() {
         return trackedView;
     }
 
@@ -296,6 +346,8 @@ public class FBBodyTrackingProvider implements XRTrackerProvider {
     public void destroy() {
         releaseNative();
         tracked.clear();
+        resetTpose();
+        active = false;
     }
 
     private void releaseNative() {

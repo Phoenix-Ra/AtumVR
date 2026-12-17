@@ -15,7 +15,8 @@ import me.phoenixra.atumvr.core.rendering.XRRenderer;
 import me.phoenixra.atumvr.core.session.XRSession;
 import me.phoenixra.atumvr.core.input.XRInputHandler;
 import me.phoenixra.atumvr.core.input.profile.tracker.hand.EXTHandTrackingProvider;
-import me.phoenixra.atumvr.core.input.profile.tracker.FBBodyTrackingProvider;
+import me.phoenixra.atumvr.core.input.body.skeleton.FBBodyTrackingProvider;
+import me.phoenixra.atumvr.core.input.profile.tracker.MndxXDevTrackerProvider;
 import me.phoenixra.atumvr.core.input.profile.types.SteamFrameXRProfile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -139,6 +140,7 @@ public abstract class XRProvider implements AtumVRProvider {
      *     <li>{@link HTCXViveTrackerInteraction#XR_HTCX_VIVE_TRACKER_INTERACTION_EXTENSION_NAME}</li>
      *     <li>{@link SteamFrameXRProfile#EXTENSION_NAME}</li>
      *     <li>{@link FBBodyTracking#XR_FB_BODY_TRACKING_EXTENSION_NAME} with the META full body and fidelity additions</li>
+     *     <li>{@link MndxXDevTrackerProvider#EXTENSION_NAME}</li>
      *     <li>{@link EXTHandTracking#XR_EXT_HAND_TRACKING_EXTENSION_NAME} with the data source addition</li>
      * </ul>
      *
@@ -164,7 +166,9 @@ public abstract class XRProvider implements AtumVRProvider {
                 FBBodyTrackingProvider.EXTENSION_FIDELITY_META,
 
                 EXTHandTrackingProvider.EXTENSION_NAME,
-                EXTHandTrackingProvider.EXTENSION_DATA_SOURCE
+                EXTHandTrackingProvider.EXTENSION_DATA_SOURCE,
+
+                MndxXDevTrackerProvider.EXTENSION_NAME
         );
     }
 

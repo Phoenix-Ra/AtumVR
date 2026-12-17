@@ -1,24 +1,29 @@
-package me.phoenixra.atumvr.api.input.device;
+package me.phoenixra.atumvr.api.input.tracker;
 
-import me.phoenixra.atumvr.api.input.AtumVRInputHandler;
-import me.phoenixra.atumvr.api.input.body.AtumVRBodyJoint;
-import org.jetbrains.annotations.Nullable;
+import me.phoenixra.atumvr.api.input.device.AtumVRDevice;
+import org.jetbrains.annotations.NotNull;
 
 /**
- * Abstract VRDevice for tracker
+ * A body tracker without a pre-assigned role.
+ * <p>
+ *     Trackers are exposed with identifying info only
+ *     (name, serial and type specific accessors),
+ *     clients map them to body joints themselves
+ * </p>
  */
-public interface AtumVRDeviceTracker extends AtumVRDevice {
+public interface AtumVRTracker extends AtumVRDevice {
 
     /**
-     * Get the body joint this tracker is attached to.
-     * <p>
-     *     Trackers that report a joint are handled in
-     *     {@link AtumVRInputHandler#getVRBody() the VR Body view}
-     * </p>
-     *
-     * @return the joint, or null for a tracker that is not on the body (for example camera)
+     * Get the user visible name of the tracker
      */
-    @Nullable AtumVRBodyJoint getBodyJoint();
+    @NotNull
+    String getName();
+
+    /**
+     * Get the hardware serial of the tracker, or empty if unknown
+     */
+    @NotNull
+    String getSerial();
 
     /**
      * Trigger a haptic pulse on the tracker,

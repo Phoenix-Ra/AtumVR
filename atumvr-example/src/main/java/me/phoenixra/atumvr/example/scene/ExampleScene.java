@@ -205,8 +205,12 @@ public class ExampleScene extends XRScene {
     }
 
     private void logTrackedJointCountIfChanged(){
-        int trackedNow = getProvider().getInputHandler().getVRBody()
-                .getTrackedJoints().size();
+        int trackedNow = 0;
+        for (ExampleMannequinPart part : mannequinParts) {
+            if (part.isJointTracked()) {
+                trackedNow++;
+            }
+        }
         if(trackedNow != lastTrackedJointCount){
             lastTrackedJointCount = trackedNow;
             getProvider().getLogger().logInfo(
