@@ -7,8 +7,6 @@ import me.phoenixra.atumvr.core.enums.XRGraphicsApi;
 import me.phoenixra.atumvr.core.session.opengl.XROpenGLBinding;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.PointerBuffer;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
 import org.lwjgl.openxr.*;
 import org.lwjgl.system.MemoryStack;
 
@@ -249,16 +247,11 @@ public class XRInstance {
      * @return the GL renderer string if the current GPU is an Intel Arc, otherwise null
      */
     private String detectIntelArcRenderer() {
-        try {
-            GL.getCapabilities();
-        } catch (IllegalStateException noContext) {
-            vrProvider.getLogger().logDebug(
-                    "No current GL context while resolving the graphics API, skipping GPU detection"
-            );
-            return null;
-        }
-        String renderer = GL11.glGetString(GL11.GL_RENDERER);
+        String renderer = XROpenGLBinding.currentRenderer();
         if (renderer == null) {
+            vrProvider.getLogger().logDebug(
+                    "No GL renderer while resolving the graphics API, skipping GPU detection"
+            );
             return null;
         }
         String lower = renderer.toLowerCase(Locale.ROOT);
