@@ -31,7 +31,7 @@ public class XRDeviceHMD extends XRDevice implements AtumVRDeviceHMD, AtumVRBody
     public static final String ID = "hmd";
 
     private static final Set<AtumVRBodyJoint> JOINTS =
-            Set.of(AtumVRBodyJoint.HEAD, AtumVRBodyJoint.NECK);
+            Set.of(AtumVRBodyJoint.HEAD);
 
     private final AtumVRPoseMutable eyeLeftPose = new AtumVRPoseMutable();
 
@@ -105,7 +105,6 @@ public class XRDeviceHMD extends XRDevice implements AtumVRDeviceHMD, AtumVRBody
         }
         return switch (joint) {
             case HEAD -> pose;
-            case NECK -> neckPose;
             default -> null;
         };
     }
@@ -116,7 +115,6 @@ public class XRDeviceHMD extends XRDevice implements AtumVRDeviceHMD, AtumVRBody
             return;
         }
         sink.accept(AtumVRBodyJoint.HEAD, pose);
-        sink.accept(AtumVRBodyJoint.NECK, neckPose);
     }
 
     @Override

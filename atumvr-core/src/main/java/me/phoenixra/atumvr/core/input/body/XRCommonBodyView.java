@@ -24,7 +24,7 @@ public class XRCommonBodyView implements AtumVRBodyView {
     @Override
     public @Nullable AtumVRPose getJointPose(@NotNull AtumVRBodyJoint joint) {
         return switch (joint) {
-            case HEAD, NECK -> getJointPose(AtumVRDeviceHMD.ID, joint);
+            case HEAD -> getJointPose(AtumVRDeviceHMD.ID, joint);
             case LEFT_HAND -> getJointPose(AtumVRDeviceController.ID_LEFT, joint);
             case RIGHT_HAND -> getJointPose(AtumVRDeviceController.ID_RIGHT, joint);
             default -> null;
@@ -34,7 +34,6 @@ public class XRCommonBodyView implements AtumVRBodyView {
     @Override
     public void collectJoints(@NotNull BiConsumer<AtumVRBodyJoint, AtumVRPose> sink) {
         collectJoint(AtumVRBodyJoint.HEAD, sink);
-        collectJoint(AtumVRBodyJoint.NECK, sink);
         collectJoint(AtumVRBodyJoint.LEFT_HAND, sink);
         collectJoint(AtumVRBodyJoint.RIGHT_HAND, sink);
     }

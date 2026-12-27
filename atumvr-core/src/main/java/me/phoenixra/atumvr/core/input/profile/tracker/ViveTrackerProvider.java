@@ -2,10 +2,8 @@ package me.phoenixra.atumvr.core.input.profile.tracker;
 
 import lombok.Getter;
 import lombok.Setter;
-import me.phoenixra.atumvr.api.input.body.AtumVRBodyJoint;
 import me.phoenixra.atumvr.api.input.profile.VRInteractionProfileType;
 import me.phoenixra.atumvr.api.input.profile.tracker.ViveTrackerRole;
-import me.phoenixra.atumvr.api.misc.pose.AtumVRPose;
 import me.phoenixra.atumvr.core.XRProvider;
 import me.phoenixra.atumvr.core.input.action.XRActionSet;
 import me.phoenixra.atumvr.core.input.action.types.multi.PoseMultiAction;
@@ -16,7 +14,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
-import java.util.EnumMap;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,10 +33,6 @@ public class ViveTrackerProvider implements XRTrackerProvider {
 
     @Getter
     private final Map<ViveTrackerRole, XRDeviceViveTracker> devicesMap = new LinkedHashMap<>();
-
-    private final EnumMap<AtumVRBodyJoint, XRDeviceViveTracker> jointDevices =
-            new EnumMap<>(AtumVRBodyJoint.class);
-
 
     @Getter
     private final boolean hardwareSupported;
@@ -83,7 +77,6 @@ public class ViveTrackerProvider implements XRTrackerProvider {
     @Override
     public void onAttached() {
         devicesMap.clear();
-        jointDevices.clear();
         for (ViveTrackerRole role : roles) {
             PoseMultiAction.SubActionPose sub =
                     actionSet == null ? null : actionSet.getPoseSubAction(role);
@@ -91,29 +84,17 @@ public class ViveTrackerProvider implements XRTrackerProvider {
                     ? new XRDeviceViveTracker(vrProvider, role, this)
                     : new XRDeviceViveTracker(vrProvider, role, this, sub, actionSet.getTrackerHaptic());
             devicesMap.put(role, device);
-
-            if (role.getBodyJoint() != null) {
-                jointDevices.putIfAbsent(role.getBodyJoint(), device);
-            }
         }
     }
 
     @Override
-    public @Nullable AtumVRPose getJointPose(@NotNull AtumVRBodyJoint joint) {
-        XRDeviceViveTracker device = jointDevices.get(joint);
-        return device == null ? null : device.getJointPose(joint);
-    }
-
-
-    @Override
-    public @NotNull Collection<XRDeviceViveTracker> getDevices() {
-        return devicesMap.values();
+    public @NotNull Collection<XRDeviceViveTracker> getTrackers() {
+        return Collections.unmodifiableCollection(devicesMap.values());
     }
 
     @Override
     public void destroy() {
         devicesMap.clear();
-        jointDevices.clear();
     }
 
     /**
